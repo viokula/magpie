@@ -31,6 +31,9 @@ func (s *Server) serveAgent(w http.ResponseWriter, r *http.Request, from provide
 	// the agent's own turn, which the user's model for requests masking
 	// would change is for (maskRouteFor)
 	r = agentTurn(r)
+	// the protocol the client speaks, for a refusal said in its shape
+	// rather than the vendor's (wire_cap.go)
+	r = r.WithContext(withClientProto(r.Context(), from))
 	// a Responses request naming the response it follows is given the
 	// conversation whole before anything reads it (prev_response.go)
 	w, r, body, kept := previousResponse(w, r, from, body)

@@ -190,6 +190,13 @@ func (s *Server) capFit(p provider.Provider, to provider.Protocol, path string, 
 // is refused again. When nothing more can go, the refusal is said as a
 // 413 that names the size, the cap and what was kept.
 func (s *Server) refitOverCap(ctx context.Context, p provider.Provider, to provider.Protocol, path string, body []byte, in http.Header, res *http.Response) (*http.Response, error) {
+	// a proxy's page in place of the answer: its cap learned, the request
+	// fitted and asked again, or refused as its own (wire_cap.go)
+	if res.StatusCode >= 400 {
+		if r, err := s.refitProxyCap(ctx, p, to, path, body, in, res); r != nil || err != nil {
+			return r, err
+		}
+	}
 	var err error
 	for range 3 {
 		if res.StatusCode < 400 || countsTokens(path) {

@@ -91,6 +91,55 @@ func ProxyOf(id string) string {
 	return ""
 }
 
+// EgressHost is the host requests to the provider id go to: its first base
+// URL's, which a proxy's cap is found by (proxycap's "proxy|host"). "" when
+// it stores no base.
+func EgressHost(id string) string {
+	p, ok := storedPicks(id)
+	if !ok {
+		return ""
+	}
+	for _, base := range []string{p.Chat, p.Responses, p.Anthropic} {
+		if base == "" {
+			continue
+		}
+		if u, err := url.Parse(base); err == nil && u.Hostname() != "" {
+			return strings.ToLower(u.Hostname())
+		}
+	}
+	return ""
+}
+
+// EgressProxied says requests made on behalf of the provider id go through
+// a proxy: its own (ProxyOf), or the one netproxy picks for a base URL of
+// it, as a request of its would. A model that goes direct is never fitted
+// under a proxy's cap (wire_cap.go), and its compact window is its own.
+func EgressProxied(id string) bool {
+	p, ok := storedPicks(id)
+	if !ok {
+		return false
+	}
+	switch choice := strings.TrimSpace(p.Proxy); {
+	case strings.EqualFold(choice, "direct"):
+		return false
+	case choice != "":
+		return true
+	}
+	for _, base := range []string{p.Chat, p.Responses, p.Anthropic} {
+		if base == "" {
+			continue
+		}
+		u, err := url.Parse(base)
+		if err != nil || u.Host == "" {
+			continue
+		}
+		if px, err := netproxy.For(u); err == nil && px != nil {
+			return true
+		}
+	}
+	return false
+}
+
 // ProxyOfLogin is the proxy requests made on behalf of the account user
 // of the subscription id go through (gakki: one Codex account through one
 // proxy, another through another): the account's own, or else the

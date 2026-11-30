@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"strconv"
 	"strings"
+
+	"github.com/yetone/magpie/internal/provider"
+	"github.com/yetone/magpie/internal/proxycap"
 )
 
 // While Claude Desktop is on magpie, its Code tab runs Claude Code on
@@ -85,6 +88,33 @@ func budgetKeyOK(id string) bool {
 // budgetPath is the key path of id's auto-compact window.
 func budgetPath(id string) string {
 	return "modelSettings." + strings.ReplaceAll(strings.TrimSuffix(id, "[1m]"), ".", `\.`) + ".autoCompactWindow"
+}
+
+// wireWindow is the most tokens a model may run to before Claude Code
+// compacts, when its requests leave through a proxy that caps one
+// request's bytes (proxycap, learned by the gateway): half the cap, as
+// text is about four bytes a token and the transport compresses it, and an
+// image weighs bytes without weighing tokens — so this is a floor, not a
+// promise. 0 when no cap is known for the model's host, the provider goes
+// direct (its own proxy or the settings' or the system's), or the user
+// gave the model a threshold of their own, which magpie never writes over.
+func wireWindow(ref string) int {
+	if provider.CompactSet(ref) > 0 {
+		return 0
+	}
+	id := ref
+	if i := strings.IndexByte(id, '/'); i >= 0 {
+		id = id[:i]
+	}
+	host := provider.EgressHost(id)
+	if host == "" || !provider.EgressProxied(id) {
+		return 0
+	}
+	n := proxycap.HostCap(host)
+	if n <= 0 {
+		return 0
+	}
+	return n / 2
 }
 
 // claudePlan is the window to tell Claude Code (top) and the

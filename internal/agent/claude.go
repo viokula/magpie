@@ -1648,26 +1648,31 @@ func claudeIn(at place) *Agent {
 		// (Entry.WindowSet; Claude Desktop's set to 1M still compacted at
 		// 272K, Discord 12-03)
 		work := func(ref string, listed1M, typed bool) int {
-			if n := provider.CompactSet(ref); n > 0 {
-				return n
-			}
-			if claudeModel(ref) || provider.ClaudeGroup(ref) {
-				return -1
-			}
-			if s.CompactAt == 0 && userTop {
-				return 0
-			}
-			if s.CompactAt == 0 && typed {
-				return -1
-			}
+			var n int
+			switch {
+			case provider.CompactSet(ref) > 0:
+				n = provider.CompactSet(ref)
+			case claudeModel(ref) || provider.ClaudeGroup(ref):
+				n = -1
+			case s.CompactAt == 0 && userTop:
+				n = 0
+			case s.CompactAt == 0 && typed:
+				n = -1
 			// a model Desktop lists by its 1M id alone, which the user asked
 			// for with Only each model's largest window, runs to that 1M:
 			// held to the working window, Desktop's 1M entry compacted at
 			// 272K (henglu486729 on X). A threshold they typed still wins
-			if s.CompactAt == 0 && listed1M {
-				return -1
+			case s.CompactAt == 0 && listed1M:
+				n = -1
+			default:
+				n = cmp.Or(s.Compact(), -1)
 			}
-			return cmp.Or(s.Compact(), -1)
+			// behind a proxy that caps one request's bytes: compact before
+			// the request is over it, unless the user set a threshold
+			if limit := wireWindow(ref); limit > 0 && (n <= 0 || n > limit) {
+				n = limit
+			}
+			return n
 		}
 		var models []claudeBudget
 		// named are the Claude models Claude Code may run on beside a main

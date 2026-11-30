@@ -8126,6 +8126,13 @@ func (s *Server) forward(ctx context.Context, p provider.Provider, to provider.P
 		// whether a try put Ark's Flex in (ark_flex.go)
 		ctx = context.WithValue(ctx, arkFlexKey{}, &arkFlexTry{})
 	}
+	// under the bytes a proxy takes for one request, its images made
+	// smaller or left out, or refused here rather than answered with the
+	// proxy's page (wire_cap.go)
+	body, refusal := s.fitWireCap(ctx, p, to, path, body)
+	if refusal != nil {
+		return refusal, nil
+	}
 	res, err = s.forwardOnce(ctx, p, to, path, body, in)
 	if err != nil {
 		// a Remote magpie whose computer came back at another address
