@@ -1887,7 +1887,13 @@ func claudeAt(at place, path string, stale *string) *Agent {
 		s := settings.Load().ForAgent("claude")
 		cur, userTop := ownTop()
 		work := func(ref string, listed1M, typed bool) int {
-			return holds(s, userTop, ref, listed1M, typed)
+			n := holds(s, userTop, ref, listed1M, typed)
+			// behind a proxy that caps one request's bytes: compact before
+			// the request is over it, unless the user set a threshold
+			if limit := wireWindow(ref); limit > 0 && (n <= 0 || n > limit) {
+				n = limit
+			}
+			return n
 		}
 		var models []claudeBudget
 		// named are the Claude models Claude Code may run on beside a main

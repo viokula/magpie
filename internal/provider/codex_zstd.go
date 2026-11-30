@@ -90,6 +90,17 @@ func codexTurnURL(u *url.URL) bool {
 	return err == nil && u != nil && strings.EqualFold(u.Host, base.Host) && u.Path == base.Path+"/responses"
 }
 
+// CodexCompressedLen is what body weighs on the wire as CodexCompressed
+// sends it: zstd-compressed at Codex's level, as a proxy counts it. A test
+// that leaves turns plain (CodexZstdForTests) gets the plain size, as the
+// wire has it.
+func CodexCompressedLen(body []byte) int {
+	if codexZstdOff.Load() {
+		return len(body)
+	}
+	return len(codexZstd.EncodeAll(body, make([]byte, 0, len(body)/8+64)))
+}
+
 // CodexTurnURL says whether u is CodexBase's /responses, where Codex sends
 // a turn.
 func CodexTurnURL(u *url.URL) bool { return codexTurnURL(u) }
